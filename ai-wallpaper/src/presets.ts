@@ -88,8 +88,8 @@ export async function loadPresets(): Promise<Record<string, Preset>> {
 export function buildPrompt(base: string, extra: string[], idea?: string): string {
   return [
     base.trim(),
-    extra.length ? 'Additional user direction (honor this): ' + extra.join('; ') : '',
-    idea ? 'Unique creative concept for this run: ' + idea : '',
+    extra.length ? 'Additional user direction (required; takes precedence over optional preset choices): ' + extra.join('; ') : '',
+    idea ? 'Unique creative concept for this run (adapt or omit any details that conflict with the preset requirements or additional user direction): ' + idea : '',
     'Desktop wallpaper composition, not a poster or advertisement. No text, lettering, logos, signatures, borders or watermarks. Clear focal areas, crisp and intentional forms, believable construction, and no distorted anatomy or AI artifacts. Allow comfortable cropping. Be visually inventive; never imitate a fixed template.'
   ].filter(Boolean).join('\n\n');
 }

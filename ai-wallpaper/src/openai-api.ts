@@ -83,7 +83,7 @@ function extractText(body: any): string {
   return pieces.join(' ').trim();
 }
 
-export async function inventConcept(base: string, recent: string[]): Promise<string> {
+export async function inventConcept(base: string, extra: string[], recent: string[]): Promise<string> {
   // The random nonce and open-ended art direction avoid a small finite preset matrix.
   const nonce = randomBytes(12).toString('hex');
   const previous = recent.slice(-30).map((idea, i) => (i + 1) + '. ' + idea).join('\n');
@@ -91,7 +91,9 @@ export async function inventConcept(base: string, recent: string[]): Promise<str
   for (let attempt = 0; attempt < 3; attempt++) {
     const instruction = [
       'You are an inventive art director. Invent ONE distinctive visual concept for an image generator.',
-      'Stay inside the theme and constraints of this preset: ' + base,
+      'Stay inside the theme and constraints of this preset or custom prompt: ' + base,
+      extra.length ? 'Additional user direction (required; takes precedence over optional preset choices): ' + extra.join('; ') : '',
+      'The concept must satisfy the preset requirements and all additional user directions. Be creative only within those constraints; do not introduce conflicting details.',
       'Be wildly different between runs in actual artistic approach, structure, spatial arrangement, material, subject treatment and color language.',
       'Do not select from a short fixed taxonomy or reuse a habitual composition. Invent new ideas.',
       'The result must still be tasteful, cohesive, vivid, suited to a wallpaper, and avoid AI artifacts.',

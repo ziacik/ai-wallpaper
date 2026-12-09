@@ -258,7 +258,7 @@ async function generate(options: Options, state: State): Promise<void> {
   let idea: string | undefined;
   if (options.concept) {
     console.log('Inventing a fresh art concept...');
-    idea = await inventConcept(base, lastIdeas(state));
+    idea = await inventConcept(base, options.extra, lastIdeas(state));
     console.log('Concept: ' + idea);
   }
   const prompt = buildPrompt(base, options.extra, idea);
