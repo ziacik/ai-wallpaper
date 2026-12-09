@@ -43,7 +43,7 @@ The commands ai-wallpaper and wallpaper are aliases. If the new alias is unavail
     wallpaper doctor
 
 - First interactive run asks for a preset. Subsequent runs remember the last selected preset. Non-interactive runs default to abstract-girl if no preset has been selected.
-- Custom prompts and --extra do not overwrite the last selected preset.
+- Custom prompts and --extra do not overwrite the last selected preset. Additional directions constrain both concept and image generation, taking precedence over optional creative choices.
 - Default model: gpt-image-2.6-sunburst; quality high, complexity medium, size 2560x1600. Select --model flare for faster exploration.
 - Every generation normally calls gpt-6-luna to invent an original art concept, considers the last 30 concepts and rejects very similar suggestions. Use --no-concept to skip this extra paid request.
 - --stream saves up to two progressive previews in the output folder, then removes them on completion. Partial images incur additional tokens.

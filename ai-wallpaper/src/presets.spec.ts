@@ -1,5 +1,5 @@
 import { buildPrompt, builtInPresets } from './presets.js';
-import { wordSimilarity } from './openai-api.js';
+import { inventConcept, wordSimilarity } from './openai-api.js';
 import { estimateImageCost } from './storage.js';
 
 describe('Wallpaper prompt and preset behavior', () => {
@@ -34,6 +34,35 @@ describe('Wallpaper prompt and preset behavior', () => {
   test('each creative concept is included in the actual image prompt', () => {
     const result = buildPrompt('Minimalist scene', [], 'A gallery of floating porcelain arcs');
     expect(result).toContain('A gallery of floating porcelain arcs');
+  });
+
+  test('creative concepts cannot override preset requirements or extra directions', () => {
+    const prompt = buildPrompt('A girl in a dress', ['abstract background'], 'A concrete city with a uniform');
+    expect(prompt).toContain('Additional user direction (required; takes precedence over optional preset choices): abstract background');
+    expect(prompt).toContain('adapt or omit any details that conflict with the preset requirements or additional user direction');
+    expect(prompt).toContain('A girl in a dress');
+  });
+
+  test('the concept API receives every extra direction as a constraint', async () => {
+    const originalKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = 'test-key';
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ output_text: 'Floating ribbons of color' }), { status: 200 })
+    );
+    try {
+      const base = builtInPresets['anime-girl']!.prompt;
+      const extra = ['abstract background', 'blonde'];
+      await expect(inventConcept(base, extra, [])).resolves.toBe('Floating ribbons of color');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+      expect(request.input).toContain(base);
+      expect(request.input).toContain('Additional user direction (required; takes precedence over optional preset choices): abstract background; blonde');
+      expect(request.input).toContain('The concept must satisfy the preset requirements and all additional user directions.');
+    } finally {
+      fetchMock.mockRestore();
+      if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = originalKey;
+    }
   });
 
   test('similar concepts are identified without rejecting different ideas', () => {
