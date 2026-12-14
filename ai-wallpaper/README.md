@@ -51,6 +51,22 @@ The commands ai-wallpaper and wallpaper are aliases. If the new alias is unavail
 - --dry-run prints the base prompt, skipping all API calls. A new concept is added only during a real run.
 - Failures identify the stage (concept, image API, save, or wallpaper application). Retry is limited to temporary/network failures, with status and request ID.
 
+## Animated wallpapers (experimental)
+
+Create a key at https://fal.ai/dashboard/keys and set FAL_KEY in your shell.
+
+    wallpaper --preset minimal-abstract --animated --no-apply
+    wallpaper --preset minimal-abstract --animated
+    wallpaper --preset minimal-abstract --animated --animation-extra 'slowly shifting light'
+
+The first command generates and saves the original JPEG and a silent 10-second, 1080p, 25 FPS MP4 without changing the desktop. The same image is sent to fal as the start and end frame to encourage a loop; perfect continuity is not guaranteed. The generated image is sent to a third-party service. Video generation incurs additional fal charges; stats reports image costs only.
+
+For GNOME Wayland, install Gnome Live Wallpaper (https://extensions.gnome.org/extension/9558/gnome-wallpaper-engine/) and mpv plus ffmpeg. The CLI imports the MP4 and matching JPEG into the extension gallery. Alternatively, install a compatible Hanabi extension (https://github.com/jeffshee/gnome-ext-hanabi). Gnome Live Wallpaper takes precedence if both are available. For COSMIC Wayland, install mpvpaper (https://github.com/GhostNaN/mpvpaper) and use a running systemd user session. The CLI enables the selected GNOME extension or starts its own mpvpaper service for all outputs. It disables its active video when switching back to a static image. Desktop integration and hardware decoding depend on the local compositor and packages.
+
+Run wallpaper doctor to check configuration. --animated --dry-run skips paid requests. --span is not supported with animation. History includes the JPEG and MP4, and wallpaper restore reuses the saved video without paid requests. To see the first frame if animation fails, restore the JPEG-only history entry.
+
+Default model: fal-ai/ltx-2.3/image-to-video/fast. FAL_VIDEO_MODEL can override the endpoint if it supports the same input/output schema. Live video generation and desktop playback need to be tested on a configured machine.
+
 ## Custom presets
 
 Create ~/.config/ai-wallpaper/presets.json (or use $XDG_CONFIG_HOME/ai-wallpaper/presets.json):

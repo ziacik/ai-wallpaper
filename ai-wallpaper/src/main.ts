@@ -8,6 +8,8 @@ import { promisify } from 'node:util';
 import { setWallpaper } from 'wallpaper';
 import { buildPrompt, loadPresets, type Preset } from './presets.js';
 import { generateImage, inventConcept } from './openai-api.js';
+import { animationPrompt, generateVideo, VIDEO_MODEL_DEFAULT } from './fal-api.js';
+import { applyVideo, checkVideoBackend, stopVideo } from './video-wallpaper.js';
 import {
   configDir, estimateImageCost, imageDir, lastIdeas, loadState, saveState, stateFile,
   type HistoryEntry, type State
@@ -32,6 +34,8 @@ interface Options {
   span: boolean;
   concept: boolean;
   dryRun: boolean;
+  animated: boolean;
+  animationExtra: string[];
 }
 
 function help(): void {
@@ -50,6 +54,8 @@ function help(): void {
     '  --quality LEVEL     low, medium, high (default), xhigh, max, auto',
     '  --complexity LEVEL  low, medium (default), high',
     '  --size WIDTHxHEIGHT (default 2560x1600), or auto',
+    '  --animated          Animate the generated image with fal.ai (requires FAL_KEY)',
+    '  --animation-extra TEXT  Additional motion direction (repeatable)',
     '  --stream            Stream and write temporary progressive JPEG previews',
     '  --span              One continuous image spanned across GNOME monitors',
     '                      (default: the same wallpaper on every monitor)',
@@ -73,7 +79,7 @@ export function parseArgs(args: string[]): Options {
   const options: Options = {
     command: 'generate', positionals: [], extra: [],
     model: MODEL_DEFAULT, quality: 'high', complexity: 'medium', size: '2560x1600',
-    stream: false, apply: true, span: false, concept: true, dryRun: false
+    stream: false, apply: true, span: false, concept: true, dryRun: false, animated: false, animationExtra: []
   };
   const command = args[0];
   if (command && commands.has(command)) {
@@ -93,6 +99,8 @@ export function parseArgs(args: string[]): Options {
     else if (arg === '--quality') options.quality = optionValue(args, i++, arg);
     else if (arg === '--complexity') options.complexity = optionValue(args, i++, arg);
     else if (arg === '--size') options.size = optionValue(args, i++, arg);
+    else if (arg === '--animated') options.animated = true;
+    else if (arg === '--animation-extra') options.animationExtra.push(optionValue(args, i++, arg));
     else if (arg === '--stream') options.stream = true;
     else if (arg === '--span') options.span = true;
     else if (arg === '--no-concept') options.concept = false;
@@ -114,6 +122,9 @@ export function parseArgs(args: string[]): Options {
     throw new Error('Invalid complexity: ' + options.complexity);
   }
   validateSize(options.size);
+  if (options.animated && options.command !== 'generate') throw new Error('--animated requires generation');
+  if (options.animated && options.span) throw new Error('--span is not supported with --animated');
+  if (options.animationExtra.length && !options.animated) throw new Error('--animation-extra requires --animated');
   if (options.command === 'generate' && options.preset && options.positionals.length) {
     throw new Error('Choose either --preset or a custom prompt, not both');
   }
@@ -174,7 +185,7 @@ function showHistory(state: State): void {
       + ' ' + (entry.preset || 'custom') + ' ' + entry.model
       + ' ' + (entry.estimatedCostUsd === undefined
         ? '' : '~$' + entry.estimatedCostUsd.toFixed(3))
-      + '\n   ' + entry.file);
+      + '\n   ' + entry.file + (entry.videoFile ? '\n   Video: ' + entry.videoFile : ''));
   });
   console.log('Restore: ai-wallpaper restore 1 (latest) or restore <id-prefix>');
 }
@@ -188,7 +199,18 @@ function showStats(state: State): void {
   console.log('Image output tokens recorded: ' + totalTokens);
   console.log('Estimated image API cost for ' + metered.length + ' recorded generations: ~$'
     + total.toFixed(3) + ' USD');
-  console.log('Estimate excludes concept-generation requests, retries, and items lacking token breakdown.');
+  console.log('Estimate excludes concept-generation requests, video generation, retries, and items lacking token breakdown.');
+  console.log('Animated wallpapers: ' + entries.filter(entry => entry.videoFile).length);
+}
+
+async function applyEntry(entry: HistoryEntry, state: State): Promise<void> {
+  if (entry.videoFile) {
+    await access(entry.videoFile);
+    await applyVideo(entry.videoFile, entry.file);
+  } else {
+    if (state.history.some(item => item.id === state.activeId && item.videoFile)) await stopVideo();
+    await applyImage(entry.file, entry.span);
+  }
 }
 
 async function restore(state: State, selector: string): Promise<void> {
@@ -198,11 +220,11 @@ async function restore(state: State, selector: string): Promise<void> {
     : entries.find(item => item.id.startsWith(selector));
   if (!entry) throw new Error('No wallpaper matching ' + selector);
   await access(entry.file);
-  await applyImage(entry.file, entry.span);
+  await applyEntry(entry, state);
   state.activeId = entry.id;
   entry.applied = true;
   await saveState(state);
-  console.log('Restored ' + entry.file);
+  console.log('Restored ' + (entry.videoFile || entry.file));
 }
 
 async function doctor(): Promise<void> {
@@ -213,6 +235,14 @@ async function doctor(): Promise<void> {
   console.log('History: ' + stateFile());
   console.log('Wallpapers: ' + imageDir());
   console.log('Image model: ' + MODEL_DEFAULT);
+  console.log('fal API key: ' + (process.env.FAL_KEY ? 'configured' : 'not configured (optional)'));
+  console.log('Video model: ' + (process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT));
+  try {
+    const backend = await checkVideoBackend();
+    console.log('Animated wallpaper backend: available (' + backend + ')');
+  } catch (error) {
+    console.log('Animated wallpaper backend: unavailable (' + String(error) + ')');
+  }
   const gsettings = spawnSync('gsettings', ['--version'], { encoding: 'utf8' });
   console.log('GNOME gsettings: ' + (gsettings.status === 0 ? 'available' : 'not found'));
   try {
@@ -249,9 +279,15 @@ async function generate(options: Options, state: State): Promise<void> {
   if (options.dryRun) {
     console.log(buildPrompt(base, options.extra));
     if (options.concept) console.log('\n[The AI will add a unique concept during actual generation.]');
+    if (options.animated) console.log('\nAnimation: ' + animationPrompt(options.animationExtra));
     return;
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is missing. Run "ai-wallpaper doctor"');
+  if (options.animated) {
+    if (!process.env.FAL_KEY) throw new Error('FAL_KEY is missing. Run "ai-wallpaper doctor"');
+    if (options.apply) await checkVideoBackend();
+    console.log('Animation: 10 seconds, 1080p, 25 FPS, silent (additional fal API charges apply).');
+  }
   console.log('Preset: ' + (preset || 'custom') + ', image model: ' + options.model
     + ', size: ' + options.size + ', quality: ' + options.quality);
 
@@ -298,9 +334,22 @@ async function generate(options: Options, state: State): Promise<void> {
   if (preset) state.lastPreset = preset;
   await saveState(state);
 
+  if (options.animated) {
+    const videoPath = imagePath.replace(/\.jpg$/, '.mp4');
+    console.log('Generating animation...');
+    try {
+      entry.videoModel = await generateVideo(imagePath, videoPath, options.animationExtra);
+      entry.videoFile = videoPath;
+      await saveState(state);
+      console.log('Saved video: ' + videoPath);
+    } catch (error) {
+      throw new Error('Image saved at ' + imagePath + ', but animation failed: ' + String(error));
+    }
+  }
+
   if (options.apply) {
     try {
-      await applyImage(imagePath, options.span);
+      await applyEntry(entry, state);
       entry.applied = true;
       state.activeId = id;
       await saveState(state);
