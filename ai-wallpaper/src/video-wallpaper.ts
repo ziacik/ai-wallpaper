@@ -42,8 +42,8 @@ export async function stopVideo(): Promise<void> {
   if (desktop().includes('gnome')) {
     await run('gnome-extensions', ['disable', uuid]);
   } else if (desktop().includes('cosmic')) {
-    const { stdout } = await run('systemctl', ['--user', 'show', '-p', 'LoadState', '--value', unit]);
-    if (stdout.trim() !== 'not-found') await run('systemctl', ['--user', 'stop', unit]);
+    const { stdout } = await run('systemctl', ['--user', 'list-units', '--all', '--plain', '--no-legend', unit]);
+    if (stdout.trim()) await run('systemctl', ['--user', 'stop', unit]);
   }
 }
 
