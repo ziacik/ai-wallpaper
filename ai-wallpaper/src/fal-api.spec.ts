@@ -14,6 +14,26 @@ describe('fal video generation', () => {
     expect(animationPrompt()).toContain('Fixed camera');
   });
 
+  it('prioritizes actual subject movement by default without adding overlays', () => {
+    const prompt = animationPrompt();
+    expect(prompt).toContain('animate that subject first');
+    expect(prompt).toContain('swaying hair and loose fabric');
+    expect(prompt).toContain('If there is no distinct subject');
+    expect(prompt).toContain('No new objects, floating blobs');
+  });
+
+  it('supports subject, ambient and abstract focus without forcing character motion in every image', () => {
+    expect(animationPrompt([], 'subject')).toContain('Prioritize visible main subjects');
+    const ambient = animationPrompt([], 'ambient');
+    expect(ambient).toContain('Prioritize gentle environmental motion');
+    expect(ambient).not.toContain('swaying hair and loose fabric');
+    const abstract = animationPrompt([], 'abstract');
+    expect(abstract).toContain('existing abstract shapes');
+    expect(abstract).not.toContain('swaying hair and loose fabric');
+    expect(videoInput('image', ['animate the ribbon'], 'subject').prompt)
+      .toContain('takes priority over default motion choices): animate the ribbon');
+  });
+
   it('submits once, reads the queue result and saves the video without authenticating the download', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'wallpaper-video-'));
     const image = path.join(dir, 'input.jpg');
@@ -32,12 +52,15 @@ describe('fal video generation', () => {
       .mockResolvedValueOnce(new Response('test video'));
     try {
       await writeFile(image, 'test image');
-      expect(await generateVideo(image, video, [])).toBe('fal-ai/ltx-2.3/image-to-video/fast');
+      expect(await generateVideo(image, video, ['move the ribbon'], 'subject')).toBe('fal-ai/ltx-2.3/image-to-video/fast');
       expect(await readFile(video, 'utf8')).toBe('test video');
       expect(fetchMock).toHaveBeenCalledTimes(4);
       const submission = fetchMock.mock.calls[0]?.[1];
       expect(submission?.method).toBe('POST');
-      expect(JSON.parse(String(submission?.body)).image_url).toBe('data:image/jpeg;base64,dGVzdCBpbWFnZQ==');
+      const payload = JSON.parse(String(submission?.body));
+      expect(payload.image_url).toBe('data:image/jpeg;base64,dGVzdCBpbWFnZQ==');
+      expect(payload.prompt).toContain('Prioritize visible main subjects');
+      expect(payload.prompt).toContain('move the ribbon');
       expect(fetchMock.mock.calls[3]?.[1]?.headers).toBeUndefined();
     } finally {
       fetchMock.mockRestore();
