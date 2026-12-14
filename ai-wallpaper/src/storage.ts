@@ -12,6 +12,8 @@ export interface HistoryEntry {
   id: string;
   createdAt: string;
   file: string;
+  videoFile?: string;
+  videoModel?: string;
   preset?: string;
   idea?: string;
   prompt: string;
