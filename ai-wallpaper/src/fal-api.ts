@@ -3,16 +3,32 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 export const VIDEO_MODEL_DEFAULT = 'fal-ai/ltx-2.3/image-to-video/fast';
 
-export function animationPrompt(extra: string[] = []): string {
+export const ANIMATION_FOCUSES = ['auto', 'subject', 'ambient', 'abstract'] as const;
+export type AnimationFocus = typeof ANIMATION_FOCUSES[number];
+
+const motionDirections: Record<AnimationFocus, string> = {
+  auto: 'Choose motion based on what is actually visible in the source image. If a distinct character, creature or other main subject is present, animate that subject first and keep environmental motion secondary. If there is no distinct subject, animate the existing abstract forms, materials or environment instead.',
+  subject: 'Prioritize visible main subjects and their natural movement. Make the subject clearly alive throughout the loop; environmental motion is secondary. If no distinct subject exists, animate the most prominent existing elements.',
+  ambient: 'Prioritize gentle environmental motion in existing elements, such as foliage, reflections, clouds, water or shifting light. Keep any characters comparatively still, with only incidental natural motion.',
+  abstract: 'Prioritize fluid, rhythmic movement of existing abstract shapes, patterns, textures and colors. Preserve their visual identity and composition; do not introduce a character or turn the scene into a different artwork.'
+};
+
+export function animationPrompt(extra: string[] = [], focus: AnimationFocus = 'auto'): string {
   return [
-    'Animate this artwork subtly as a seamless desktop wallpaper loop. Fixed camera, preserve composition, original art style, colors and all subjects. Gentle cyclical movement of existing elements and light, return to the exact starting pose and composition. No cuts, zoom, new objects, or text. Silent.',
-    ...extra.map(text => 'Additional animation direction: ' + text)
+    'Animate this artwork as a seamless desktop wallpaper loop. Fixed camera, preserve composition, original art style, colors and all subjects.',
+    motionDirections[focus],
+    ...(focus === 'auto' || focus === 'subject' ? [
+      'For visible people or characters, use coordinated natural motion of the subject itself: softly swaying hair and loose fabric, a ribbon or clothing responding to a gentle breeze, subtle breathing, occasional blinking or a small natural change of posture or gesture where appropriate. Select movements that suit the actual scene; do not add missing features. Keep faces, anatomy, clothing design and identity consistent.'
+    ] : []),
+    'Keep motion visibly present, elegant and cyclical, with smooth acceleration and a natural return to the exact starting pose and composition. Animate existing elements in place rather than covering static subjects with moving overlays.',
+    'No new objects, floating blobs, duplicate shapes, petals or unrelated particles unless explicitly requested. No cuts, zoom, morphing or text. Silent.',
+    ...extra.map(text => 'Additional animation direction (takes priority over default motion choices): ' + text)
   ].join(' ');
 }
 
-export function videoInput(image: string, extra: string[] = []) {
+export function videoInput(image: string, extra: string[] = [], focus: AnimationFocus = 'auto') {
   return {
-    image_url: image, end_image_url: image, prompt: animationPrompt(extra),
+    image_url: image, end_image_url: image, prompt: animationPrompt(extra, focus),
     duration: 10, resolution: '1080p', aspect_ratio: 'auto', fps: 25,
     generate_audio: false
   };
@@ -35,14 +51,14 @@ async function request<T>(url: string, key: string, body?: unknown): Promise<T> 
   return await response.json() as T;
 }
 
-export async function generateVideo(imagePath: string, videoPath: string, extra: string[]): Promise<string> {
+export async function generateVideo(imagePath: string, videoPath: string, extra: string[], focus: AnimationFocus = 'auto'): Promise<string> {
   const key = process.env.FAL_KEY;
   if (!key) throw new Error('FAL_KEY is missing');
   const model = process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT;
   if (!/^[\w-]+(?:\/[\w.-]+)+$/.test(model)) throw new Error('Invalid FAL_VIDEO_MODEL');
   const data = 'data:image/jpeg;base64,' + (await readFile(imagePath)).toString('base64');
   const job = await request<{ request_id: string; status_url: string; response_url: string }>(
-    'https://queue.fal.run/' + model, key, videoInput(data, extra));
+    'https://queue.fal.run/' + model, key, videoInput(data, extra, focus));
   console.log('fal request: ' + job.request_id);
   try {
     const deadline = Date.now() + 30 * 60_000;
