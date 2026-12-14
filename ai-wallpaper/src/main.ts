@@ -206,7 +206,7 @@ function showStats(state: State): void {
 async function applyEntry(entry: HistoryEntry, state: State): Promise<void> {
   if (entry.videoFile) {
     await access(entry.videoFile);
-    await applyVideo(entry.videoFile);
+    await applyVideo(entry.videoFile, entry.file);
   } else {
     if (state.history.some(item => item.id === state.activeId && item.videoFile)) await stopVideo();
     await applyImage(entry.file, entry.span);
@@ -238,8 +238,8 @@ async function doctor(): Promise<void> {
   console.log('fal API key: ' + (process.env.FAL_KEY ? 'configured' : 'not configured (optional)'));
   console.log('Video model: ' + (process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT));
   try {
-    await checkVideoBackend();
-    console.log('Animated wallpaper backend: available');
+    const backend = await checkVideoBackend();
+    console.log('Animated wallpaper backend: available (' + backend + ')');
   } catch (error) {
     console.log('Animated wallpaper backend: unavailable (' + String(error) + ')');
   }
