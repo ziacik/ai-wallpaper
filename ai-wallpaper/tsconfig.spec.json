@@ -2,7 +2,14 @@
 	"extends": "../tsconfig.base.json",
 	"compilerOptions": {
 		"outDir": "./out-tsc/jest",
-		"types": ["jest", "node"]
+		"types": [
+			"jest",
+			"node"
+		],
+		"lib": [
+			"es2022",
+			"dom"
+		]
 	},
 	"include": [
 		"jest.config.cts",
