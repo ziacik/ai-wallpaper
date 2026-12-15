@@ -1,4 +1,4 @@
-import { animationPrompt, generateVideo, videoInput } from './fal-api.js';
+import { animationPrompt, generateVideo, videoInput, VIDEO_MODEL_DEFAULT, VIDEO_MODEL_LTX } from './fal-api.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -6,12 +6,29 @@ import * as path from 'node:path';
 describe('fal video generation', () => {
   it('uses the same start and end frame and disables audio', () => {
     expect(videoInput('image', ['slow color changes'])).toEqual({
-      image_url: 'image', end_image_url: 'image',
+      first_frame_url: 'image', last_frame_url: 'image',
       prompt: expect.stringContaining('slow color changes'),
-      duration: 10, resolution: '1080p', aspect_ratio: 'auto', fps: 25,
+      duration: '6s', resolution: '1080p', aspect_ratio: 'auto',
       generate_audio: false
     });
     expect(animationPrompt()).toContain('Fixed camera');
+  });
+
+  it('uses the original LTX schema when selected', () => {
+    expect(videoInput('image', [], 'auto', VIDEO_MODEL_LTX)).toEqual({
+      image_url: 'image', end_image_url: 'image',
+      prompt: expect.any(String),
+      duration: 6, resolution: '1080p', aspect_ratio: 'auto', fps: 25,
+      generate_audio: false
+    });
+  });
+
+  it('validates model-specific video durations', () => {
+    expect(videoInput('image', [], 'auto', VIDEO_MODEL_DEFAULT, 4).duration).toBe('4s');
+    expect(videoInput('image', [], 'auto', VIDEO_MODEL_DEFAULT, 8).duration).toBe('8s');
+    expect(videoInput('image', [], 'auto', VIDEO_MODEL_LTX, 10).duration).toBe(10);
+    expect(() => videoInput('image', [], 'auto', VIDEO_MODEL_DEFAULT, 10)).toThrow('Invalid FAL_VIDEO_DURATION');
+    expect(() => videoInput('image', [], 'auto', VIDEO_MODEL_LTX, 4)).toThrow('Invalid FAL_VIDEO_DURATION');
   });
 
   it('prioritizes actual subject movement by default without adding overlays', () => {
@@ -40,8 +57,10 @@ describe('fal video generation', () => {
     const video = path.join(dir, 'output.mp4');
     const previousKey = process.env.FAL_KEY;
     const previousModel = process.env.FAL_VIDEO_MODEL;
+    const previousDuration = process.env.FAL_VIDEO_DURATION;
     process.env.FAL_KEY = 'test-key';
     delete process.env.FAL_VIDEO_MODEL;
+    delete process.env.FAL_VIDEO_DURATION;
     const fetchMock = jest.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(Response.json({
         request_id: 'test', status_url: 'https://queue.fal.run/status',
@@ -52,13 +71,18 @@ describe('fal video generation', () => {
       .mockResolvedValueOnce(new Response('test video'));
     try {
       await writeFile(image, 'test image');
-      expect(await generateVideo(image, video, ['move the ribbon'], 'subject')).toBe('fal-ai/ltx-2.3/image-to-video/fast');
+      expect(await generateVideo(image, video, ['move the ribbon'], 'subject')).toBe(VIDEO_MODEL_DEFAULT);
       expect(await readFile(video, 'utf8')).toBe('test video');
       expect(fetchMock).toHaveBeenCalledTimes(4);
       const submission = fetchMock.mock.calls[0]?.[1];
       expect(submission?.method).toBe('POST');
       const payload = JSON.parse(String(submission?.body));
-      expect(payload.image_url).toBe('data:image/jpeg;base64,dGVzdCBpbWFnZQ==');
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('https://queue.fal.run/' + VIDEO_MODEL_DEFAULT);
+      expect(payload.first_frame_url).toBe('data:image/jpeg;base64,dGVzdCBpbWFnZQ==');
+      expect(payload.last_frame_url).toBe(payload.first_frame_url);
+      expect(payload.duration).toBe('6s');
+      expect(payload).not.toHaveProperty('fps');
+      expect(payload.generate_audio).toBe(false);
       expect(payload.prompt).toContain('Prioritize visible main subjects');
       expect(payload.prompt).toContain('move the ribbon');
       expect(fetchMock.mock.calls[3]?.[1]?.headers).toBeUndefined();
@@ -68,6 +92,8 @@ describe('fal video generation', () => {
       else process.env.FAL_KEY = previousKey;
       if (previousModel === undefined) delete process.env.FAL_VIDEO_MODEL;
       else process.env.FAL_VIDEO_MODEL = previousModel;
+      if (previousDuration === undefined) delete process.env.FAL_VIDEO_DURATION;
+      else process.env.FAL_VIDEO_DURATION = previousDuration;
       await rm(dir, { recursive: true, force: true });
     }
   });
