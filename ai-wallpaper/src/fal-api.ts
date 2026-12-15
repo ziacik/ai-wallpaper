@@ -1,7 +1,9 @@
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export const VIDEO_MODEL_DEFAULT = 'fal-ai/ltx-2.3/image-to-video/fast';
+export const VIDEO_MODEL_DEFAULT = 'fal-ai/veo3.1/lite/first-last-frame-to-video';
+export const VIDEO_MODEL_LTX = 'fal-ai/ltx-2.3/image-to-video/fast';
+export const VIDEO_DURATION_DEFAULT = 6;
 
 export const ANIMATION_FOCUSES = ['auto', 'subject', 'ambient', 'abstract'] as const;
 export type AnimationFocus = typeof ANIMATION_FOCUSES[number];
@@ -26,12 +28,23 @@ export function animationPrompt(extra: string[] = [], focus: AnimationFocus = 'a
   ].join(' ');
 }
 
-export function videoInput(image: string, extra: string[] = [], focus: AnimationFocus = 'auto') {
-  return {
-    image_url: image, end_image_url: image, prompt: animationPrompt(extra, focus),
-    duration: 10, resolution: '1080p', aspect_ratio: 'auto', fps: 25,
-    generate_audio: false
+export function videoInput(
+  image: string, extra: string[] = [], focus: AnimationFocus = 'auto',
+  model: string = VIDEO_MODEL_DEFAULT, duration = VIDEO_DURATION_DEFAULT
+) {
+  const veo = model === VIDEO_MODEL_DEFAULT;
+  const supportedDurations = veo ? [4, 6, 8] : [6, 8, 10, 12, 14, 16, 18, 20];
+  if (!supportedDurations.includes(duration)) {
+    throw new Error('Invalid FAL_VIDEO_DURATION for ' + model + ': expected ' + supportedDurations.join(', ') + ' seconds');
+  }
+  const common = {
+    prompt: animationPrompt(extra, focus),
+    resolution: '1080p', aspect_ratio: 'auto', generate_audio: false
   };
+  if (veo) {
+    return { ...common, first_frame_url: image, last_frame_url: image, duration: duration + 's' };
+  }
+  return { ...common, image_url: image, end_image_url: image, duration, fps: 25 };
 }
 
 function queueUrl(value: string): string {
@@ -58,7 +71,8 @@ export async function generateVideo(imagePath: string, videoPath: string, extra:
   if (!/^[\w-]+(?:\/[\w.-]+)+$/.test(model)) throw new Error('Invalid FAL_VIDEO_MODEL');
   const data = 'data:image/jpeg;base64,' + (await readFile(imagePath)).toString('base64');
   const job = await request<{ request_id: string; status_url: string; response_url: string }>(
-    'https://queue.fal.run/' + model, key, videoInput(data, extra, focus));
+    'https://queue.fal.run/' + model, key, videoInput(data, extra, focus, model,
+      Number(process.env.FAL_VIDEO_DURATION ?? VIDEO_DURATION_DEFAULT)));
   console.log('fal request: ' + job.request_id);
   try {
     const deadline = Date.now() + 30 * 60_000;
