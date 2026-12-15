@@ -64,13 +64,20 @@ Create a key at https://fal.ai/dashboard/keys and set FAL_KEY in your shell.
 
 Animation focus defaults to auto: animate visible main subjects first (natural hair, fabric, expressions or small gestures when appropriate), otherwise animate existing abstract or environmental elements. New floating overlays and unrelated particles are discouraged. Use --animation-focus subject, ambient or abstract to explicitly prioritize one type of motion. --animation-extra provides additional directions with priority over the default motion choices. These are prompt instructions, not guaranteed motion controls. Existing commands do not need to change.
 
-The first command generates and saves the original JPEG and a silent 10-second, 1080p, 25 FPS MP4 without changing the desktop. The same image is sent to fal as the start and end frame to encourage a loop; perfect continuity is not guaranteed. The generated image is sent to a third-party service. Video generation incurs additional fal charges; stats reports image costs only.
+The first command generates and saves the original JPEG and a silent 6-second, 1080p MP4 without changing the desktop. The same image is sent to fal as the start and end frame to encourage a loop; perfect continuity is not guaranteed. The generated image is sent to a third-party service. Video generation incurs additional fal charges; stats reports image costs only.
 
 For GNOME Wayland, install Gnome Live Wallpaper (https://extensions.gnome.org/extension/9558/gnome-wallpaper-engine/) and mpv plus ffmpeg. The CLI imports the MP4 and matching JPEG into the extension gallery. Alternatively, install a compatible Hanabi extension (https://github.com/jeffshee/gnome-ext-hanabi). Gnome Live Wallpaper takes precedence if both are available. For COSMIC Wayland, install mpvpaper (https://github.com/GhostNaN/mpvpaper) and use a running systemd user session. The CLI enables the selected GNOME extension or starts its own mpvpaper service for all outputs. It disables its active video when switching back to a static image. Desktop integration and hardware decoding depend on the local compositor and packages.
 
 Run wallpaper doctor to check configuration. --animated --dry-run skips paid requests. --span is not supported with animation. History includes the JPEG and MP4, and wallpaper restore reuses the saved video without paid requests. To see the first frame if animation fails, restore the JPEG-only history entry.
 
-Default model: fal-ai/ltx-2.3/image-to-video/fast. FAL_VIDEO_MODEL can override the endpoint if it supports the same input/output schema. Live video generation and desktop playback need to be tested on a configured machine.
+Default model: fal-ai/veo3.1/lite/first-last-frame-to-video (Veo 3.1 Lite). It defaults to 6 seconds at 1080p with audio disabled. Set FAL_VIDEO_DURATION to 4, 6 or 8 to change the length.
+
+To select the original LTX 2.3 Fast model instead:
+
+    FAL_VIDEO_MODEL=fal-ai/ltx-2.3/image-to-video/fast wallpaper --animated
+    FAL_VIDEO_DURATION=4 wallpaper --animated
+
+LTX defaults to 6 seconds at 1080p and 25 FPS; it supports even durations from 6 to 20 seconds. Other FAL_VIDEO_MODEL overrides are expected to support the LTX input/output schema. Both models receive the same image as the first and last frame. No automatic paid fallback, crossfade, reverse playback or upscale is applied. Live video generation and desktop playback need to be tested on a configured machine.
 
 ## Custom presets
 
