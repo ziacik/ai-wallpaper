@@ -18,6 +18,7 @@ const motionDirections: Record<AnimationFocus, string> = {
 export function animationPrompt(extra: string[] = [], focus: AnimationFocus = 'auto'): string {
   return [
     'Animate this artwork as a seamless desktop wallpaper loop. Fixed camera, preserve composition, original art style, colors and all subjects.',
+    'Match the original edge softness, local contrast and level of detail throughout the loop. Preserve smooth shading and existing texture on skin, fabric and other surfaces as they move.',
     motionDirections[focus],
     ...(focus === 'auto' || focus === 'subject' ? [
       'For visible people or characters, use coordinated natural motion of the subject itself: softly swaying hair and loose fabric, a ribbon or clothing responding to a gentle breeze, subtle breathing, occasional blinking or a small natural change of posture or gesture where appropriate. Select movements that suit the actual scene; do not add missing features. Keep faces, anatomy, clothing design and identity consistent.'
@@ -26,6 +27,15 @@ export function animationPrompt(extra: string[] = [], focus: AnimationFocus = 'a
     'No new objects, floating blobs, duplicate shapes, petals or unrelated particles unless explicitly requested. No cuts, zoom, morphing or text. Silent.',
     ...extra.map(text => 'Additional animation direction (takes priority over default motion choices): ' + text)
   ].join(' ');
+}
+
+export function animationPrompts(extra: string[], focus: AnimationFocus, model: string) {
+  const prompt = animationPrompt(extra, focus);
+  if (model !== VIDEO_MODEL_DEFAULT) return { prompt };
+  return {
+    prompt,
+    negative_prompt: 'oversharpening, exaggerated microcontrast, artificial skin texture, invented fine hairs, added grain, harsh edge halos, flickering surface detail'
+  };
 }
 
 export function videoInput(
@@ -38,7 +48,7 @@ export function videoInput(
     throw new Error('Invalid FAL_VIDEO_DURATION for ' + model + ': expected ' + supportedDurations.join(', ') + ' seconds');
   }
   const common = {
-    prompt: animationPrompt(extra, focus),
+    ...animationPrompts(extra, focus, model),
     resolution: '1080p', aspect_ratio: 'auto', generate_audio: false
   };
   if (veo) {

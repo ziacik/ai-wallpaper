@@ -2,6 +2,7 @@ interface Candidate {
   idea: string;
   sharedChoices: string[];
   sameScene: boolean;
+  repeatsAppearance: boolean;
 }
 
 const phraseList = { type: 'array', items: { type: 'string' } };
@@ -23,9 +24,10 @@ export const conceptFormat = {
           properties: {
             idea: { type: 'string' },
             sharedChoices: phraseList,
-            sameScene: { type: 'boolean' }
+            sameScene: { type: 'boolean' },
+            repeatsAppearance: { type: 'boolean' }
           },
-          required: ['idea', 'sharedChoices', 'sameScene']
+          required: ['idea', 'sharedChoices', 'sameScene', 'repeatsAppearance']
         }
       }
     },
@@ -40,6 +42,8 @@ export function conceptBrief(recent: string[]): string {
     'First identify recurring optional visual choices in patterns. Look across scenes for the same staging, viewpoint, scale, action, light, palette and visual metaphor even if the words and props change. Use short phrases.',
     'Exclude everything required by the current brief or extra directions from this review. Preserve those constraints in all proposals.',
     'Invent three substantially different scenes that break the recurring patterns. Vary multiple unconstrained choices at once. Each should be recognizable as a different composition even as a thumbnail. Describe only what is visible in each idea, in English under 65 words.',
+    'When people are central and their appearance is open, cast visibly different individuals across the three proposals and recent scenes. Vary facial features and hair together. A change of pose, costume or setting alone can still leave the same face.',
+    'Set repeatsAppearance when a proposal reuses a distinctive combination of optional character traits described in history, including paraphrases. Ignore required traits. Set it to false for a fixed identity, insufficient evidence or no central person.',
     'Review each proposal against the history. In sharedChoices list any optional visual decisions it still shares with recent scenes. Set sameScene if the core scene or composition is recycled, even through synonyms or a prop swap.'
   ].join('\n\n');
 }
@@ -48,6 +52,7 @@ function isCandidate(value: unknown): value is Candidate {
   if (!value || typeof value !== 'object') return false;
   const item = value as Partial<Candidate>;
   return typeof item.idea === 'string' && !!item.idea.trim() && typeof item.sameScene === 'boolean'
+    && typeof item.repeatsAppearance === 'boolean'
     && Array.isArray(item.sharedChoices) && item.sharedChoices.every(choice => typeof choice === 'string');
 }
 
@@ -114,8 +119,10 @@ export function chooseConcept(candidates: Candidate[], recent: string[], brief: 
     const nearest = Math.max(0, ...scores);
     if (nearest >= 0.5) return [];
     const mean = scores.reduce((sum, score) => sum + score, 0) / (scores.length || 1);
-    return [{ idea, recurring, overlaps: candidate.sharedChoices.length, score: nearest + mean }];
+    return [{ idea, recurring, repeatsAppearance: candidate.repeatsAppearance, overlaps: candidate.sharedChoices.length, score: nearest + mean }];
   });
-  ranked.sort((a, b) => a.overlaps - b.overlaps || a.recurring - b.recurring || a.score - b.score);
+  // A repeated appearance is a preference, never a reason to pay for another batch.
+  ranked.sort((a, b) => Number(a.repeatsAppearance) - Number(b.repeatsAppearance)
+    || a.overlaps - b.overlaps || a.recurring - b.recurring || a.score - b.score);
   return ranked[0]?.idea;
 }

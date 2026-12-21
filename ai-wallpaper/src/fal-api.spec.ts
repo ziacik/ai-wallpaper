@@ -8,10 +8,21 @@ describe('fal video generation', () => {
     expect(videoInput('image', ['slow color changes'])).toEqual({
       first_frame_url: 'image', last_frame_url: 'image',
       prompt: expect.stringContaining('slow color changes'),
+      negative_prompt: expect.stringContaining('oversharpening'),
       duration: '6s', resolution: '1080p', aspect_ratio: 'auto',
       generate_audio: false
     });
     expect(animationPrompt()).toContain('Fixed camera');
+  });
+
+  it('preserves the source texture in every focus mode and keeps the negative prompt specific to Veo', () => {
+    for (const focus of ['subject', 'ambient', 'auto', 'abstract'] as const) {
+      expect(animationPrompt([], focus)).toContain('original edge softness');
+    }
+    const veo = videoInput('image', [], 'subject');
+    expect(veo).toHaveProperty('negative_prompt', expect.stringContaining('artificial skin texture'));
+    expect(veo).toHaveProperty('negative_prompt', expect.stringContaining('edge halos'));
+    expect(videoInput('image', [], 'auto', VIDEO_MODEL_LTX)).not.toHaveProperty('negative_prompt');
   });
 
   it('uses the original LTX schema when selected', () => {
@@ -85,6 +96,8 @@ describe('fal video generation', () => {
       expect(payload.generate_audio).toBe(false);
       expect(payload.prompt).toContain('Prioritize visible main subjects');
       expect(payload.prompt).toContain('move the ribbon');
+      expect(payload.prompt).toContain('original edge softness');
+      expect(payload.negative_prompt).toContain('exaggerated microcontrast');
       expect(fetchMock.mock.calls[3]?.[1]?.headers).toBeUndefined();
     } finally {
       fetchMock.mockRestore();

@@ -46,6 +46,7 @@ The commands ai-wallpaper and wallpaper are aliases. If the new alias is unavail
 - Custom prompts and --extra do not overwrite the last selected preset. Additional directions constrain both concept and image generation, taking precedence over optional creative choices.
 - Default model: gpt-image-2.6-sunburst; quality high, complexity medium, size 2560x1600. Select --model flare for faster exploration.
 - By default, gpt-6-luna invents one concept on the first run. With history, one text request reviews the last 30 concepts for recurring visual choices and proposes three scenes within your prompt and --extra constraints. The CLI rejects recycled scenes and near copies, then prefers fewer shared visual choices, fewer recurring phrases and less word overlap outside the brief. Only the winning idea reaches the image model and history.
+- For a central person, the concept includes a few visible traits. If the brief leaves appearance open, the CLI favors different faces and hairstyles across runs. This uses descriptions from history, so it cannot detect every repeated face in the rendered images. Requested identities and features take priority.
 - Reviewing three proposals uses more output tokens. The CLI can try up to three batches if a review is malformed or all proposals are too similar. Custom AI_WALLPAPER_CONCEPT_MODEL overrides need structured output support (JSON Schema) when history is available. Use --no-concept to skip the paid text step.
 - --stream saves up to two progressive previews in the output folder, then removes them on completion. Partial images incur additional tokens.
 - Normally the same image is used for all monitors. --span opts into continuous GNOME multi-screen wallpaper.
@@ -62,6 +63,8 @@ Create a key at https://fal.ai/dashboard/keys and set FAL_KEY in your shell.
 
     wallpaper 'Matilda musical' --animated --animation-focus subject
     wallpaper --preset minimal-abstract --animated --animation-focus abstract
+
+Animation prompts ask the video model to preserve the original softness, shading and texture throughout each loop. Veo 3.1 Lite also receives a negative prompt to discourage oversharpening, grain and invented detail. Preview both prompts with `wallpaper --animated --dry-run`. These are generation hints. The CLI applies no blur or other filter to the output.
 
 Animation focus defaults to auto: animate visible main subjects first (natural hair, fabric, expressions or small gestures when appropriate), otherwise animate existing abstract or environmental elements. New floating overlays and unrelated particles are discouraged. Use --animation-focus subject, ambient or abstract to explicitly prioritize one type of motion. --animation-extra provides additional directions with priority over the default motion choices. These are prompt instructions, not guaranteed motion controls. Existing commands do not need to change.
 
