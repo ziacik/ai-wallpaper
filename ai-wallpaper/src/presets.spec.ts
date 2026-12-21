@@ -1,5 +1,6 @@
 import { buildPrompt, builtInPresets } from './presets.js';
-import { inventConcept, wordSimilarity } from './openai-api.js';
+import { wordSimilarity } from './concepts.js';
+import { inventConcept } from './openai-api.js';
 import { estimateImageCost } from './storage.js';
 
 describe('Wallpaper prompt and preset behavior', () => {
@@ -7,13 +8,13 @@ describe('Wallpaper prompt and preset behavior', () => {
     expect(builtInPresets['abstract-girl']).toBeDefined();
     expect(builtInPresets['minimal-abstract']).toBeDefined();
     expect(builtInPresets['anime-girl']).toBeDefined();
-    expect(builtInPresets['anime-girl']!.prompt).toContain('anime-style');
-    expect(builtInPresets['anime-girl']!.prompt).toContain('full-body');
-    expect(builtInPresets['anime-girl']!.prompt).toContain('MUST always wear');
-    expect(builtInPresets['anime-girl']!.prompt).toContain('No cowboy hats');
-    expect(builtInPresets['anime-girl']!.prompt).toContain('different cuts, fabrics, details and colors');
+    expect(builtInPresets['anime-girl'].prompt).toContain('anime-style');
+    expect(builtInPresets['anime-girl'].prompt).toContain('full-body');
+    expect(builtInPresets['anime-girl'].prompt).toContain('MUST always wear');
+    expect(builtInPresets['anime-girl'].prompt).toContain('No cowboy hats');
+    expect(builtInPresets['anime-girl'].prompt).toContain('different cuts, fabrics, details and colors');
     for (const name of ['abstract-girl', 'anime-girl']) {
-      const preset = builtInPresets[name]!;
+      const preset = builtInPresets[name];
       expect(preset.description).not.toMatch(/\b(?:woman|adult|small|tiny)\b/i);
       expect(preset.prompt).not.toMatch(/\b(?:woman|adult woman|small|tiny)\b/i);
       expect(preset.prompt).toContain('girl');
@@ -23,7 +24,7 @@ describe('Wallpaper prompt and preset behavior', () => {
   });
 
   test('--extra adds directions without replacing the preset', () => {
-    const original = builtInPresets['abstract-girl']!.prompt;
+    const original = builtInPresets['abstract-girl'].prompt;
     const result = buildPrompt(original, ['electric orange and turquoise', 'girl on the right']);
     expect(result).toContain(original);
     expect(result).toContain('electric orange and turquoise');
@@ -50,7 +51,7 @@ describe('Wallpaper prompt and preset behavior', () => {
       new Response(JSON.stringify({ output_text: 'Floating ribbons of color' }), { status: 200 })
     );
     try {
-      const base = builtInPresets['anime-girl']!.prompt;
+      const base = builtInPresets['anime-girl'].prompt;
       const extra = ['abstract background', 'blonde'];
       await expect(inventConcept(base, extra, [])).resolves.toBe('Floating ribbons of color');
       expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -45,7 +45,8 @@ The commands ai-wallpaper and wallpaper are aliases. If the new alias is unavail
 - First interactive run asks for a preset. Subsequent runs remember the last selected preset. Non-interactive runs default to abstract-girl if no preset has been selected.
 - Custom prompts and --extra do not overwrite the last selected preset. Additional directions constrain both concept and image generation, taking precedence over optional creative choices.
 - Default model: gpt-image-2.6-sunburst; quality high, complexity medium, size 2560x1600. Select --model flare for faster exploration.
-- Every generation normally calls gpt-6-luna to invent an original art concept, considers the last 30 concepts and rejects very similar suggestions. Use --no-concept to skip this extra paid request.
+- By default, gpt-6-luna invents one concept on the first run. With history, one text request reviews the last 30 concepts for recurring visual choices and proposes three scenes within your prompt and --extra constraints. The CLI rejects recycled scenes and near copies, then prefers fewer shared visual choices, fewer recurring phrases and less word overlap outside the brief. Only the winning idea reaches the image model and history.
+- Reviewing three proposals uses more output tokens. The CLI can try up to three batches if a review is malformed or all proposals are too similar. Custom AI_WALLPAPER_CONCEPT_MODEL overrides need structured output support (JSON Schema) when history is available. Use --no-concept to skip the paid text step.
 - --stream saves up to two progressive previews in the output folder, then removes them on completion. Partial images incur additional tokens.
 - Normally the same image is used for all monitors. --span opts into continuous GNOME multi-screen wallpaper.
 - --dry-run prints the base prompt, skipping all API calls. A new concept is added only during a real run.
