@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { setWallpaper } from 'wallpaper';
 import { buildPrompt, loadPresets, type Preset } from './presets.js';
 import { generateImage, inventConcept } from './openai-api.js';
-import { ANIMATION_FOCUSES, animationPrompt, generateVideo, VIDEO_MODEL_DEFAULT, type AnimationFocus } from './fal-api.js';
+import { ANIMATION_FOCUSES, animationPrompts, generateVideo, VIDEO_DURATION_DEFAULT, VIDEO_MODEL_DEFAULT, type AnimationFocus } from './fal-api.js';
 import { applyVideo, checkVideoBackend, stopVideo } from './video-wallpaper.js';
 import {
   configDir, estimateImageCost, imageDir, lastIdeas, loadState, saveState, stateFile,
@@ -291,14 +291,19 @@ async function generate(options: Options, state: State): Promise<void> {
   if (options.dryRun) {
     console.log(buildPrompt(base, options.extra));
     if (options.concept) console.log('\n[The AI will add a unique concept during actual generation.]');
-    if (options.animated) console.log('\nAnimation: ' + animationPrompt(options.animationExtra, options.animationFocus));
+    if (options.animated) {
+      const prompts = animationPrompts(options.animationExtra, options.animationFocus, process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT);
+      console.log('\nAnimation: ' + prompts.prompt);
+      if (prompts.negative_prompt) console.log('Negative prompt: ' + prompts.negative_prompt);
+    }
     return;
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is missing. Run "ai-wallpaper doctor"');
   if (options.animated) {
     if (!process.env.FAL_KEY) throw new Error('FAL_KEY is missing. Run "ai-wallpaper doctor"');
     if (options.apply) await checkVideoBackend();
-    console.log('Animation: 10 seconds, 1080p, 25 FPS, silent, focus: ' + options.animationFocus + ' (additional fal API charges apply).');
+    const duration = process.env.FAL_VIDEO_DURATION ?? VIDEO_DURATION_DEFAULT;
+    console.log('Animation: ' + duration + ' seconds, 1080p, silent, focus: ' + options.animationFocus + ' (additional fal API charges apply).');
   }
   console.log('Preset: ' + (preset || 'custom') + ', image model: ' + options.model
     + ', size: ' + options.size + ', quality: ' + options.quality);

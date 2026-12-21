@@ -63,6 +63,8 @@ Create a key at https://fal.ai/dashboard/keys and set FAL_KEY in your shell.
     wallpaper 'Matilda musical' --animated --animation-focus subject
     wallpaper --preset minimal-abstract --animated --animation-focus abstract
 
+Animation prompts ask the video model to preserve the original softness, shading and texture throughout each loop. Veo 3.1 Lite also receives a negative prompt to discourage oversharpening, grain and invented detail. Preview both prompts with `wallpaper --animated --dry-run`. These are generation hints. The CLI applies no blur or other filter to the output.
+
 Animation focus defaults to auto: animate visible main subjects first (natural hair, fabric, expressions or small gestures when appropriate), otherwise animate existing abstract or environmental elements. New floating overlays and unrelated particles are discouraged. Use --animation-focus subject, ambient or abstract to explicitly prioritize one type of motion. --animation-extra provides additional directions with priority over the default motion choices. These are prompt instructions, not guaranteed motion controls. Existing commands do not need to change.
 
 The first command generates and saves the original JPEG and a silent 6-second, 1080p MP4 without changing the desktop. The same image is sent to fal as the start and end frame to encourage a loop; perfect continuity is not guaranteed. The generated image is sent to a third-party service. Video generation incurs additional fal charges; stats reports image costs only.
