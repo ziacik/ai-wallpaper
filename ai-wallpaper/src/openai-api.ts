@@ -89,7 +89,6 @@ export async function inventConcept(base: string, extra: string[], recent: strin
       extra.length ? 'Additional user direction (required; takes precedence over optional preset choices): ' + extra.join('; ') : '',
       'The concept must satisfy the preset requirements and all additional user directions. Be creative only within those constraints; do not introduce conflicting details.',
       'Invent the composition freely. Avoid a fixed taxonomy or template. Favor a clear focal point and a cohesive visual idea.',
-      'Only if a person is central to the brief, include two or three distinctive visible character traits directly in the idea, such as face shape, brows or hair texture and style. Preserve any requested identity, age and features. Keep the requested level of abstraction.',
       'Creative nonce: ' + nonce + '.' + attempt,
       review ? conceptBrief(history) : 'Output ONLY one specific, evocative concept in English, under 65 words. No headings or commentary.',
       rejected.length ? 'These proposals were too similar. Change the underlying compositions: ' + JSON.stringify(rejected) : '',

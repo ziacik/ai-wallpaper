@@ -57,8 +57,6 @@ describe('Wallpaper prompt and preset behavior', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
       expect(request.input).toContain(base);
-      expect(request.input).toContain('visible character traits');
-      expect(request.input).toContain('Preserve any requested identity');
       expect(request.input).toContain('Additional user direction (required; takes precedence over optional preset choices): abstract background; blonde');
       expect(request.input).toContain('The concept must satisfy the preset requirements and all additional user directions.');
     } finally {

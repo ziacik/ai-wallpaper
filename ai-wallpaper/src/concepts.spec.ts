@@ -2,7 +2,7 @@ import { inventConcept } from './openai-api.js';
 import { lastIdeas, type HistoryEntry } from './storage.js';
 
 const candidate = (idea: string, sharedChoices: string[] = [], sameScene = false) =>
-  ({ idea, sharedChoices, sameScene, repeatsAppearance: false });
+  ({ idea, sharedChoices, sameScene });
 
 const batch = (...candidates: ReturnType<typeof candidate>[]) => new Response(JSON.stringify({
   output: [{ content: [{ type: 'output_text', text: JSON.stringify({
@@ -34,34 +34,6 @@ describe('Concept selection with history', () => {
     expect(request.input).toContain('vivid blue');
     expect(request.input).toContain(recent[0]);
     expect(request.text.format.type).toBe('json_schema');
-  });
-
-  test('prefers a new character design over a new setting with a familiar face', async () => {
-    const recent = ['A round-faced cyclist with copper curls on the pier'];
-    const winner = 'A cyclist with angular features and cropped black hair racing along a pier';
-    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(batch(
-      { ...candidate('A curly redhead gliding down a canyon'), repeatsAppearance: true },
-      candidate(winner, ['pier']),
-      candidate(recent[0])
-    ));
-    await expect(inventConcept('A cyclist', ['blue jersey'], recent)).resolves.toBe(winner);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
-    expect(request.input).toContain('blue jersey');
-    expect(request.input).toContain('repeatsAppearance');
-    const item = request.text.format.schema.properties.candidates.items;
-    expect(item.required).toContain('repeatsAppearance');
-    expect(item.properties.repeatsAppearance.type).toBe('boolean');
-  });
-
-  test('a shared appearance alone never rejects a whole batch', async () => {
-    const proposals = ['Gliding past sailboats', 'Pedalling up a rocky ridge', 'Rounding the bend in fog'];
-    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(batch(
-      ...proposals.map(idea => ({ ...candidate(idea), repeatsAppearance: true }))
-    ));
-    const result = await inventConcept('Keep the same rider', [], ['A rider at a farmhouse']);
-    expect(proposals).toContain(result);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   test('breaks ties using optional details and ignores required style and palette', async () => {
