@@ -81,7 +81,7 @@ export async function saveState(state: State): Promise<void> {
 }
 
 export function lastIdeas(state: State): string[] {
-  return state.history.slice(-30).map(entry => entry.idea).filter((idea): idea is string => !!idea);
+  return state.history.map(entry => entry.idea).filter((idea): idea is string => !!idea).slice(-30);
 }
 
 // Approximate published GPT-Image-2.6 input/output token rates in USD per million.

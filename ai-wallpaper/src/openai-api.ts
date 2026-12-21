@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { chooseConcept, conceptBrief, conceptFormat, parseCandidates } from './concepts.js';
 import type { Usage } from './storage.js';
 
 const API = 'https://api.openai.com/v1';
@@ -60,19 +61,12 @@ async function post(path: string, payload: Record<string, unknown>, stage: strin
   throw new ApiError(stage, 'Retries exhausted');
 }
 
-export function wordSimilarity(a: string, b: string): number {
-  const words = (text: string): Set<string> => new Set(
-    (text.toLowerCase().match(/[a-z0-9]+/g) || []).filter(word => word.length > 3)
-  );
-  const left = words(a);
-  const right = words(b);
-  if (!left.size || !right.size) return 0;
-  let shared = 0;
-  for (const word of left) if (right.has(word)) shared++;
-  return shared / (left.size + right.size - shared);
+interface ConceptResponse {
+  output_text?: string;
+  output?: { content?: { type: string; text?: string }[] }[];
 }
 
-function extractText(body: any): string {
+function extractText(body: ConceptResponse): string {
   if (typeof body.output_text === 'string') return body.output_text.trim();
   const pieces: string[] = [];
   for (const item of body.output || []) {
@@ -84,37 +78,41 @@ function extractText(body: any): string {
 }
 
 export async function inventConcept(base: string, extra: string[], recent: string[]): Promise<string> {
-  // The random nonce and open-ended art direction avoid a small finite preset matrix.
   const nonce = randomBytes(12).toString('hex');
-  const previous = recent.slice(-30).map((idea, i) => (i + 1) + '. ' + idea).join('\n');
-  let last = '';
+  const history = recent.slice(-30);
+  const review = history.length > 0;
+  let rejected: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
     const instruction = [
-      'You are an inventive art director. Invent ONE distinctive visual concept for an image generator.',
+      'You are an inventive art director designing a distinctive desktop wallpaper.',
       'Stay inside the theme and constraints of this preset or custom prompt: ' + base,
       extra.length ? 'Additional user direction (required; takes precedence over optional preset choices): ' + extra.join('; ') : '',
       'The concept must satisfy the preset requirements and all additional user directions. Be creative only within those constraints; do not introduce conflicting details.',
-      'Be wildly different between runs in actual artistic approach, structure, spatial arrangement, material, subject treatment and color language.',
-      'Do not select from a short fixed taxonomy or reuse a habitual composition. Invent new ideas.',
-      'The result must still be tasteful, cohesive, vivid, suited to a wallpaper, and avoid AI artifacts.',
-      'Output ONLY one specific, evocative concept in English, under 65 words. No headings or commentary.',
+      'Invent the composition freely. Avoid a fixed taxonomy or template. Favor a clear focal point and a cohesive visual idea.',
       'Creative nonce: ' + nonce + '.' + attempt,
-      previous ? 'DO NOT repeat any of these recent concepts:\n' + previous : '',
-      last ? 'Your previous attempt was too similar: ' + last + '. Invent something substantially different.' : ''
+      review ? conceptBrief(history) : 'Output ONLY one specific, evocative concept in English, under 65 words. No headings or commentary.',
+      rejected.length ? 'These proposals were too similar. Change the underlying compositions: ' + JSON.stringify(rejected) : '',
+      attempt && !rejected.length ? 'The previous review was incomplete. Keep the patterns and proposals concise.' : ''
     ].filter(Boolean).join('\n\n');
     const response = await post('/responses', {
       model: process.env.AI_WALLPAPER_CONCEPT_MODEL || 'gpt-6-luna',
       input: instruction,
       reasoning: { effort: 'none' },
-      max_output_tokens: 300
+      ...(review ? { text: { format: conceptFormat } } : {}),
+      max_output_tokens: review ? 800 : 300
     }, 'Concept generation');
-    const body = await response.json();
-    const idea = extractText(body);
-    if (!idea) throw new ApiError('Concept generation', 'API returned no text');
-    last = idea.replace(/\s+/g, ' ').slice(0, 800);
-    if (recent.every(old => wordSimilarity(old, last) < 0.5)) return last;
+    const text = extractText(await response.json() as ConceptResponse);
+    if (!text) throw new ApiError('Concept generation', 'API returned no text');
+    if (!review) return text.replace(/\s+/g, ' ').slice(0, 800);
+
+    const candidates = parseCandidates(text);
+    const idea = chooseConcept(candidates, history, [base, ...extra].join(' '));
+    if (idea) return idea.slice(0, 800);
+    rejected = candidates.map(candidate => candidate.idea);
   }
-  throw new ApiError('Concept generation', 'Three proposed concepts were too similar to recent wallpapers');
+  throw new ApiError('Concept generation', rejected.length
+    ? 'All proposed concepts were too similar to recent wallpapers'
+    : 'No valid concept review after three attempts');
 }
 
 export interface ImageOptions {
@@ -162,7 +160,13 @@ export async function generateImage(
     const data = chunk.split('\n').filter(line => line.startsWith('data:'))
       .map(line => line.slice(5).trimStart()).join('\n');
     if (!data || data === '[DONE]') return;
-    let event: any;
+    let event: {
+      type?: string;
+      b64_json?: string;
+      partial_image_index?: number;
+      usage?: Usage;
+      error?: { message?: string };
+    };
     try { event = JSON.parse(data); } catch {
       throw new ApiError('Image generation', 'Invalid event stream JSON');
     }
