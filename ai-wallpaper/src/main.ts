@@ -221,8 +221,8 @@ function usesAmelie(): boolean {
 
 async function checkVideoBackend(): Promise<string> {
   if (!usesAmelie()) return checkExternalVideoBackend();
-  await runCommand('mpvpaper', ['--help']);
-  return 'Amélie (mpvpaper)';
+  await runCommand('/usr/local/lib/amelie-desktop/amelie-video', ['--check']);
+  return 'Amélie (libmpv, hwdec=auto)';
 }
 
 async function applyEntry(entry: HistoryEntry, state: State): Promise<void> {
