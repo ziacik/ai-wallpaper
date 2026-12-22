@@ -9,7 +9,7 @@ import { setWallpaper } from 'wallpaper';
 import { buildPrompt, loadPresets, type Preset } from './presets.js';
 import { generateImage, inventConcept } from './openai-api.js';
 import { ANIMATION_FOCUSES, animationPrompts, generateVideo, VIDEO_DURATION_DEFAULT, VIDEO_MODEL_DEFAULT, type AnimationFocus } from './fal-api.js';
-import { applyVideo, checkVideoBackend, stopVideo } from './video-wallpaper.js';
+import { applyVideo, checkVideoBackend as checkExternalVideoBackend, stopVideo } from './video-wallpaper.js';
 import {
   configDir, estimateImageCost, imageDir, lastIdeas, loadState, saveState, stateFile,
   type HistoryEntry, type State
@@ -215,7 +215,27 @@ function showStats(state: State): void {
   console.log('Animated wallpapers: ' + entries.filter(entry => entry.videoFile).length);
 }
 
+function usesAmelie(): boolean {
+  return process.env.AMELIE_SESSION === '1' || process.env.XDG_SESSION_DESKTOP === 'amelie';
+}
+
+async function checkVideoBackend(): Promise<string> {
+  if (!usesAmelie()) return checkExternalVideoBackend();
+  await runCommand('mpvpaper', ['--help']);
+  return 'Amélie (mpvpaper)';
+}
+
 async function applyEntry(entry: HistoryEntry, state: State): Promise<void> {
+  // Amélie watches activeId in the atomically saved state, including on login.
+  // Never start a second player or change GNOME settings from that session.
+  if (usesAmelie()) {
+    await access(entry.file);
+    if (entry.videoFile) {
+      await access(entry.videoFile);
+      await checkVideoBackend();
+    }
+    return;
+  }
   if (entry.videoFile) {
     await access(entry.videoFile);
     await applyVideo(entry.videoFile, entry.file);
