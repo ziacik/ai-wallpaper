@@ -9,7 +9,7 @@ import { setWallpaper } from 'wallpaper';
 import { buildPrompt, loadPresets, type Preset } from './presets.js';
 import { generateImage, inventConcept } from './openai-api.js';
 import { ANIMATION_FOCUSES, animationPrompts, generateVideo, VIDEO_DURATION_DEFAULT, VIDEO_MODEL_DEFAULT, type AnimationFocus } from './fal-api.js';
-import { applyVideo, checkVideoBackend as checkExternalVideoBackend, stopVideo } from './video-wallpaper.js';
+import { applyVideo, checkVideoBackend as checkExternalVideoBackend, stopVideo, usesAmelie } from './video-wallpaper.js';
 import {
   configDir, estimateImageCost, imageDir, lastIdeas, loadState, saveState, stateFile,
   type HistoryEntry, type State
@@ -213,10 +213,6 @@ function showStats(state: State): void {
     + total.toFixed(3) + ' USD');
   console.log('Estimate excludes concept-generation requests, video generation, retries, and items lacking token breakdown.');
   console.log('Animated wallpapers: ' + entries.filter(entry => entry.videoFile).length);
-}
-
-function usesAmelie(): boolean {
-  return process.env.AMELIE_SESSION === '1' || process.env.XDG_SESSION_DESKTOP === 'amelie';
 }
 
 async function checkVideoBackend(): Promise<string> {

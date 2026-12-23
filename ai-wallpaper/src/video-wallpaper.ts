@@ -12,8 +12,13 @@ const hanabi = { name: 'Hanabi', uuid: 'hanabi-extension@jeffshee.github.io',
 type GnomeBackend = typeof live;
 const unit = 'ai-wallpaper-video.service';
 
-function desktop(): string {
-  return (process.env.XDG_CURRENT_DESKTOP || '').toLowerCase();
+function desktop(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.XDG_CURRENT_DESKTOP || '').toLowerCase();
+}
+
+export function usesAmelie(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.AMELIE_SESSION === '1' || env.XDG_SESSION_DESKTOP === 'amelie'
+    || desktop(env).split(':').includes('amelie');
 }
 
 async function schemaArgs(backend: GnomeBackend): Promise<string[]> {
