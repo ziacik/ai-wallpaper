@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { chooseConcept, conceptBrief, conceptFormat, parseCandidates } from './concepts.js';
+import { chooseConcept, conceptBrief, conceptFormat, parseCandidates, sourceDirection } from './concepts.js';
 import type { Usage } from './storage.js';
 
 const API = 'https://api.openai.com/v1';
@@ -88,7 +88,8 @@ export async function inventConcept(base: string, extra: string[], recent: strin
       'Stay inside the theme and constraints of this preset or custom prompt: ' + base,
       extra.length ? 'Additional user direction (required; takes precedence over optional preset choices): ' + extra.join('; ') : '',
       'The concept must satisfy the preset requirements and all additional user directions. Be creative only within those constraints; do not introduce conflicting details.',
-      'Invent the composition freely. Avoid a fixed taxonomy or template. Favor a clear focal point and a cohesive visual idea.',
+      sourceDirection,
+      'Favor a clear focal point and a cohesive visual idea. Check each concept against the brief before returning it.',
       'Creative nonce: ' + nonce + '.' + attempt,
       review ? conceptBrief(history) : 'Output ONLY one specific, evocative concept in English, under 65 words. No headings or commentary.',
       rejected.length ? 'These proposals were too similar. Change the underlying compositions: ' + JSON.stringify(rejected) : '',
