@@ -1,3 +1,4 @@
+import { buildPrompt } from './presets.js';
 import { inventConcept } from './openai-api.js';
 import { lastIdeas, type HistoryEntry } from './storage.js';
 
@@ -17,6 +18,25 @@ describe('Concept selection with history', () => {
     jest.restoreAllMocks();
     if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = originalKey;
+  });
+
+  test('keeps the referenced work authoritative from the first concept through the final prompt', async () => {
+    const base = 'Girls of Matilda the Musical. Theatre scene. One strong visual idea.';
+    const idea = 'The girls on the swings in silhouette';
+    const fetchMock = jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ output_text: idea }))
+      .mockResolvedValueOnce(batch(candidate(idea), candidate('Second', [], true), candidate('Third', [], true)));
+    for (const history of [[], ['A moon over a bare stage']]) {
+      await expect(inventConcept(base, [], history)).resolves.toBe(idea);
+    }
+    const inputs = fetchMock.mock.calls.map(call => JSON.parse(String(call[1]?.body)).input);
+    expect(inputs[1]).toContain('same requested moment');
+    for (const input of [...inputs, buildPrompt(base, [], idea), buildPrompt(base, [])]) {
+      expect(input).toContain(base);
+      expect(input).toContain('recognizable detail');
+      expect(input).toContain('If uncertain');
+      expect(input).toContain('explicitly requests');
+    }
   });
 
   test('uses the visual review even with completely different words and only returns the winning idea', async () => {
