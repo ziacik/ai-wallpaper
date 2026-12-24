@@ -45,7 +45,7 @@ export function videoInput(
   const veo = model === VIDEO_MODEL_DEFAULT;
   const supportedDurations = veo ? [4, 6, 8] : [6, 8, 10, 12, 14, 16, 18, 20];
   if (!supportedDurations.includes(duration)) {
-    throw new Error('Invalid FAL_VIDEO_DURATION for ' + model + ': expected ' + supportedDurations.join(', ') + ' seconds');
+    throw new Error('Invalid FAL_VIDEO_DURATION or --video-duration for ' + model + ': expected ' + supportedDurations.join(', ') + ' seconds');
   }
   const common = {
     ...animationPrompts(extra, focus, model),
@@ -55,6 +55,46 @@ export function videoInput(
     return { ...common, first_frame_url: image, last_frame_url: image, duration: duration + 's' };
   }
   return { ...common, image_url: image, end_image_url: image, duration, fps: 25 };
+}
+
+export function videoModel(value = process.env.FAL_VIDEO_MODEL || 'veo'): string {
+  if (value === 'veo') return VIDEO_MODEL_DEFAULT;
+  if (value === 'ltx') return VIDEO_MODEL_LTX;
+  if (!/^[\w-]+(?:\/[\w-][\w.-]*)+$/.test(value)) throw new Error('Invalid --video-model or FAL_VIDEO_MODEL: ' + value);
+  return value;
+}
+
+export function prepareVideo(extra: string[], focus: AnimationFocus, name?: string, seconds?: string, template?: string) {
+  const model = videoModel(name);
+  const duration = Number(seconds ?? process.env.FAL_VIDEO_DURATION ?? VIDEO_DURATION_DEFAULT);
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error('Invalid --video-duration or FAL_VIDEO_DURATION');
+  const prompt = animationPrompt(extra, focus);
+  function input(image: string): Record<string, unknown> {
+    if (template === undefined) return videoInput(image, extra, focus, model, duration);
+    const fields = new Set<string>();
+    const body: unknown = JSON.parse(template, (_, value) => {
+      if (typeof value !== 'string') return value;
+      fields.add(value);
+      switch (value) {
+        case '$image': return image;
+        case '$prompt': return prompt;
+        case '$duration': return duration;
+        case '$durationString': return String(duration);
+        case '$durationSeconds': return duration + 's';
+        default: return value;
+      }
+    });
+    if (!body || typeof body !== 'object' || Array.isArray(body) || !fields.has('$image')) {
+      throw new Error('--video-input requires a JSON object containing "$image"');
+    }
+    if (seconds !== undefined && !['$duration', '$durationString', '$durationSeconds'].some(key => fields.has(key))) {
+      throw new Error('--video-duration requires a duration placeholder in --video-input');
+    }
+    return body as Record<string, unknown>;
+  }
+  // Validate before paying for the source image, including on dry runs.
+  const preview = input('<image>');
+  return { model, input, preview };
 }
 
 function queueUrl(value: string): string {
@@ -74,15 +114,13 @@ async function request<T>(url: string, key: string, body?: unknown): Promise<T> 
   return await response.json() as T;
 }
 
-export async function generateVideo(imagePath: string, videoPath: string, extra: string[], focus: AnimationFocus = 'auto'): Promise<string> {
+export async function generateVideo(imagePath: string, videoPath: string, video: ReturnType<typeof prepareVideo>): Promise<string> {
   const key = process.env.FAL_KEY;
   if (!key) throw new Error('FAL_KEY is missing');
-  const model = process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT;
-  if (!/^[\w-]+(?:\/[\w.-]+)+$/.test(model)) throw new Error('Invalid FAL_VIDEO_MODEL');
+  const { model, input } = video;
   const data = 'data:image/jpeg;base64,' + (await readFile(imagePath)).toString('base64');
   const job = await request<{ request_id: string; status_url: string; response_url: string }>(
-    'https://queue.fal.run/' + model, key, videoInput(data, extra, focus, model,
-      Number(process.env.FAL_VIDEO_DURATION ?? VIDEO_DURATION_DEFAULT)));
+    'https://queue.fal.run/' + model, key, input(data));
   console.log('fal request: ' + job.request_id);
   try {
     const deadline = Date.now() + 30 * 60_000;

@@ -73,14 +73,22 @@ For GNOME Wayland, install Gnome Live Wallpaper (https://extensions.gnome.org/ex
 
 Run wallpaper doctor to check configuration. --animated --dry-run skips paid requests. --span is not supported with animation. History includes the JPEG and MP4, and wallpaper restore reuses the saved video without paid requests. To see the first frame if animation fails, restore the JPEG-only history entry.
 
-Default model: fal-ai/veo3.1/lite/first-last-frame-to-video (Veo 3.1 Lite). It defaults to 6 seconds at 1080p with audio disabled. Set FAL_VIDEO_DURATION to 4, 6 or 8 to change the length.
+Use `--video-model veo` (Veo 3.1 Lite, default) or `--video-model ltx` (LTX 2.3 Fast). Both use the same JPEG for the first and last frame, 1080p, audio off and 6 seconds by default. Veo accepts 4, 6 or 8 seconds. LTX uses 25 FPS and accepts even durations from 6 to 20 seconds. Flags override FAL_VIDEO_MODEL and FAL_VIDEO_DURATION for this invocation only.
 
-To select the original LTX 2.3 Fast model instead:
+    wallpaper --animated --video-model ltx --video-duration 8
+    wallpaper --animated --video-model veo --video-duration 4 --dry-run
 
-    FAL_VIDEO_MODEL=fal-ai/ltx-2.3/image-to-video/fast wallpaper --animated
-    FAL_VIDEO_DURATION=4 wallpaper --animated
+### Trying other fal.ai models without rebuilding
 
-LTX defaults to 6 seconds at 1080p and 25 FPS; it supports even durations from 6 to 20 seconds. Other FAL_VIDEO_MODEL overrides are expected to support the LTX input/output schema. Both models receive the same image as the first and last frame. No automatic paid fallback, crossfade, reverse playback or upscale is applied. Live video generation and desktop playback need to be tested on a configured machine.
+Pass a full fal endpoint ID to `--video-model`. The built-in IDs select their usual settings. Other IDs use the LTX input format by default for backwards compatibility. For a different schema, supply the entire request body with `--video-input`. For example, preview a HappyWan request without making paid calls:
+
+    wallpaper --animated --video-model alibaba/happy-wan/image-to-video --video-duration 6 \
+      --video-input '{"start_image_url":"$image","end_image_url":"$image","prompt":"$prompt","duration":"$duration","resolution":"720p","audio":false}' --dry-run
+
+Use single quotes in the shell. To reuse a saved JSON file, pass `--video-input "$(cat happywan.json)"`. Check the preview and the endpoint price before removing `--dry-run`.
+
+The CLI replaces exact JSON values, including those in nested objects or arrays. `$image` is required and becomes a JPEG data URL. `$prompt` inserts the animation prompt with focus and extras. For the duration use `$duration` (number), `$durationString` (e.g. "6") or `$durationSeconds` (e.g. "6s"). Omit the duration flag for fixed-length endpoints. Custom bodies get no additional fields. Set audio and resolution explicitly where supported. The endpoint must accept data URLs via the fal queue and return an HTTPS URL at `video.url`. The CLI checks the template locally but only fal can validate the endpoint's schema. No automatic paid fallback, crossfade, reverse playback or upscale is applied.
+
 
 ## Custom presets
 
