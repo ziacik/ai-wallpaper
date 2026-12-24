@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { setWallpaper } from 'wallpaper';
 import { buildPrompt, loadPresets, type Preset } from './presets.js';
 import { generateImage, inventConcept } from './openai-api.js';
-import { ANIMATION_FOCUSES, animationPrompts, generateVideo, VIDEO_DURATION_DEFAULT, VIDEO_MODEL_DEFAULT, type AnimationFocus } from './fal-api.js';
+import { ANIMATION_FOCUSES, generateVideo, prepareVideo, videoModel, type AnimationFocus } from './fal-api.js';
 import { applyVideo, checkVideoBackend as checkExternalVideoBackend, stopVideo, usesAmelie } from './video-wallpaper.js';
 import {
   configDir, estimateImageCost, imageDir, lastIdeas, loadState, saveState, stateFile,
@@ -35,6 +35,7 @@ interface Options {
   concept: boolean;
   dryRun: boolean;
   animated: boolean;
+  video?: ReturnType<typeof prepareVideo>;
   animationExtra: string[];
   animationFocus: AnimationFocus;
 }
@@ -55,6 +56,9 @@ function help(): void {
     '  --quality LEVEL     low, medium, high (default), xhigh, max, auto',
     '  --complexity LEVEL  low, medium (default), high',
     '  --size WIDTHxHEIGHT (default 2560x1600), or auto',
+    '  --video-model ID    veo (default), ltx or a full fal.ai endpoint ID',
+    '  --video-duration N  Video length in seconds (default 6)',
+    '  --video-input JSON  Custom fal body using $image, $prompt and $duration',
     '  --animated          Animate the generated image with fal.ai (requires FAL_KEY)',
     '  --animation-focus MODE  auto (default), subject, ambient, abstract',
     '  --animation-extra TEXT  Additional motion direction (repeatable)',
@@ -83,6 +87,7 @@ export function parseArgs(args: string[]): Options {
     model: MODEL_DEFAULT, quality: 'high', complexity: 'medium', size: '2560x1600',
     stream: false, apply: true, span: false, concept: true, dryRun: false, animated: false, animationExtra: [], animationFocus: 'auto'
   };
+  let modelId: string | undefined, seconds: string | undefined, template: string | undefined;
   let explicitAnimationFocus = false;
   const command = args[0];
   if (command && commands.has(command)) {
@@ -102,6 +107,9 @@ export function parseArgs(args: string[]): Options {
     else if (arg === '--quality') options.quality = optionValue(args, i++, arg);
     else if (arg === '--complexity') options.complexity = optionValue(args, i++, arg);
     else if (arg === '--size') options.size = optionValue(args, i++, arg);
+    else if (arg === '--video-model') modelId = optionValue(args, i++, arg);
+    else if (arg === '--video-duration') seconds = optionValue(args, i++, arg);
+    else if (arg === '--video-input') template = optionValue(args, i++, arg);
     else if (arg === '--animated') options.animated = true;
     else if (arg === '--animation-focus') {
       const focus = optionValue(args, i++, arg);
@@ -139,6 +147,11 @@ export function parseArgs(args: string[]): Options {
   if (options.animationExtra.length && !options.animated) throw new Error('--animation-extra requires --animated');
   if (options.command === 'generate' && options.preset && options.positionals.length) {
     throw new Error('Choose either --preset or a custom prompt, not both');
+  }
+  if (options.animated) {
+    options.video = prepareVideo(options.animationExtra, options.animationFocus, modelId, seconds, template);
+  } else if (modelId || seconds || template) {
+    throw new Error('--video-model, --video-duration and --video-input require --animated');
   }
   return options;
 }
@@ -264,7 +277,7 @@ async function doctor(): Promise<void> {
   console.log('Wallpapers: ' + imageDir());
   console.log('Image model: ' + MODEL_DEFAULT);
   console.log('fal API key: ' + (process.env.FAL_KEY ? 'configured' : 'not configured (optional)'));
-  console.log('Video model: ' + (process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT));
+  console.log('Video model: ' + videoModel());
   try {
     const backend = await checkVideoBackend();
     console.log('Animated wallpaper backend: available (' + backend + ')');
@@ -307,19 +320,17 @@ async function generate(options: Options, state: State): Promise<void> {
   if (options.dryRun) {
     console.log(buildPrompt(base, options.extra));
     if (options.concept) console.log('\n[The AI will add a unique concept during actual generation.]');
-    if (options.animated) {
-      const prompts = animationPrompts(options.animationExtra, options.animationFocus, process.env.FAL_VIDEO_MODEL || VIDEO_MODEL_DEFAULT);
-      console.log('\nAnimation: ' + prompts.prompt);
-      if (prompts.negative_prompt) console.log('Negative prompt: ' + prompts.negative_prompt);
+    if (options.video) {
+      console.log('Video model: ' + options.video.model);
+      console.log('Animation: ' + JSON.stringify(options.video.preview, null, 2));
     }
     return;
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is missing. Run "ai-wallpaper doctor"');
-  if (options.animated) {
+  if (options.video) {
     if (!process.env.FAL_KEY) throw new Error('FAL_KEY is missing. Run "ai-wallpaper doctor"');
     if (options.apply) await checkVideoBackend();
-    const duration = process.env.FAL_VIDEO_DURATION ?? VIDEO_DURATION_DEFAULT;
-    console.log('Animation: ' + duration + ' seconds, 1080p, silent, focus: ' + options.animationFocus + ' (additional fal API charges apply).');
+    console.log('Animation: ' + options.video.model + ', focus: ' + options.animationFocus + ' (additional fal API charges apply).');
   }
   console.log('Preset: ' + (preset || 'custom') + ', image model: ' + options.model
     + ', size: ' + options.size + ', quality: ' + options.quality);
@@ -367,11 +378,11 @@ async function generate(options: Options, state: State): Promise<void> {
   if (preset) state.lastPreset = preset;
   await saveState(state);
 
-  if (options.animated) {
+  if (options.video) {
     const videoPath = imagePath.replace(/\.jpg$/, '.mp4');
     console.log('Generating animation...');
     try {
-      entry.videoModel = await generateVideo(imagePath, videoPath, options.animationExtra, options.animationFocus);
+      entry.videoModel = await generateVideo(imagePath, videoPath, options.video);
       entry.videoFile = videoPath;
       await saveState(state);
       console.log('Saved video: ' + videoPath);

@@ -1,9 +1,43 @@
-import { animationPrompt, generateVideo, videoInput, VIDEO_MODEL_DEFAULT, VIDEO_MODEL_LTX } from './fal-api.js';
+import { parseArgs } from './main.js';
+import { animationPrompt, generateVideo, prepareVideo, videoInput, VIDEO_MODEL_DEFAULT, VIDEO_MODEL_LTX } from './fal-api.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
+jest.mock('wallpaper', () => ({ setWallpaper: jest.fn() }));
+
 describe('fal video generation', () => {
+  it('resolves aliases and lets flags override environment defaults', () => {
+    const env = jest.replaceProperty(process, 'env', { ...process.env, FAL_VIDEO_MODEL: 'veo', FAL_VIDEO_DURATION: '4' });
+    try {
+      expect(parseArgs(['--animated']).video?.preview.duration).toBe('4s');
+      const video = parseArgs(['--video-model', 'ltx', '--animated', '--video-duration', '10']).video;
+      expect(video?.model).toBe(VIDEO_MODEL_LTX);
+      expect(video?.preview.duration).toBe(10);
+      expect(parseArgs(['--animated', '--video-model', 'veo']).video?.model).toBe(VIDEO_MODEL_DEFAULT);
+    } finally {
+      env.restore();
+    }
+  });
+
+  it('renders custom fal bodies without adding LTX fields', () => {
+    const template = '{"frames":["$image","$image"],"text":"$prompt","seconds":"$duration","audio":false}';
+    const video = parseArgs(['--animated', '--video-model', 'vendor/custom/v1.5', '--video-duration', '5',
+      '--video-input', template, '--animation-extra', 'soft breeze']).video;
+    expect(video?.model).toBe('vendor/custom/v1.5');
+    expect(video?.input('data')).toEqual({
+      frames: ['data', 'data'], text: expect.stringContaining('soft breeze'), seconds: 5, audio: false
+    });
+  });
+
+  it('rejects invalid overrides before generation', () => {
+    expect(() => parseArgs(['--video-model', 'ltx'])).toThrow('--animated');
+    expect(() => parseArgs(['--animated', '--video-model', 'vendor/../test'])).toThrow('--video-model');
+    expect(() => parseArgs(['--animated', '--video-model', 'ltx', '--video-duration', '4'])).toThrow('--video-duration');
+    expect(() => parseArgs(['--animated', '--video-input', '{}'])).toThrow('$image');
+    expect(() => parseArgs(['--animated', '--video-input', '{"image":"$image"}', '--video-duration', '4'])).toThrow('--video-duration');
+  });
+
   it('uses the same start and end frame and disables audio', () => {
     expect(videoInput('image', ['slow color changes'])).toEqual({
       first_frame_url: 'image', last_frame_url: 'image',
@@ -82,7 +116,7 @@ describe('fal video generation', () => {
       .mockResolvedValueOnce(new Response('test video'));
     try {
       await writeFile(image, 'test image');
-      expect(await generateVideo(image, video, ['move the ribbon'], 'subject')).toBe(VIDEO_MODEL_DEFAULT);
+      expect(await generateVideo(image, video, prepareVideo(['move the ribbon'], 'subject'))).toBe(VIDEO_MODEL_DEFAULT);
       expect(await readFile(video, 'utf8')).toBe('test video');
       expect(fetchMock).toHaveBeenCalledTimes(4);
       const submission = fetchMock.mock.calls[0]?.[1];
