@@ -36,7 +36,8 @@ export const conceptFormat = {
 export const sourceDirection = [
   'When the user asks to depict an existing work or production, preserve its characters, setting and events. Respect the specified adaptation.',
   'Choose a recognizable detail or moment from that work as the focal point. Vary framing, perspective, light, palette and negative space.',
-  'If uncertain, stay with the subjects and details supplied by the user. Omit invented events, props and symbolic centerpieces unless the user explicitly requests a departure from the work.',
+  'If uncertain, stay with the subjects and details supplied by the user. Omit invented events and props unless the user explicitly requests a departure from the work. Avoid symbolic centerpieces unless requested in the brief.',
+  'When the brief calls for a visual metaphor, transform a recognizable detail through shape, light or shadow. Describe both forms and their connection. Keep the transformation purely graphic, without adding events or props to the story.',
   'These constraints do not apply to original subjects or references used only for style.'
 ].join(' ');
 

@@ -1,4 +1,4 @@
-import { buildPrompt } from './presets.js';
+import { buildPrompt, builtInPresets } from './presets.js';
 import { inventConcept } from './openai-api.js';
 import { lastIdeas, type HistoryEntry } from './storage.js';
 
@@ -36,6 +36,22 @@ describe('Concept selection with history', () => {
       expect(input).toContain('recognizable detail');
       expect(input).toContain('If uncertain');
       expect(input).toContain('explicitly requests');
+    }
+  });
+
+  test('carries the paper theatre style and user subject through concept and image prompts', async () => {
+    const base = builtInPresets['paper-theatre'].prompt;
+    const subject = 'Girls from Matilda the Musical';
+    const idea = 'Swing ropes cast shadows shaped like lines of handwriting.';
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ output_text: idea }));
+    await expect(inventConcept(base, [subject], [])).resolves.toBe(idea);
+    const input = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).input;
+    expect(base).not.toContain('Matilda');
+    for (const prompt of [input, buildPrompt(base, [subject], idea), buildPrompt(base, [subject])]) {
+      expect(prompt).toContain(subject);
+      expect(prompt).toContain('one visual metaphor');
+      expect(prompt).toContain('cut paper');
+      expect(prompt).toContain('purely graphic');
     }
   });
 
