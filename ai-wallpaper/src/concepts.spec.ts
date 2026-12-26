@@ -51,6 +51,8 @@ describe('Concept selection with history', () => {
       expect(prompt).toContain(subject);
       expect(prompt).toContain('one visual metaphor');
       expect(prompt).toContain('cut paper');
+      expect(prompt).toContain('smooth, even matte colors');
+      expect(prompt).not.toContain('grain');
       expect(prompt).toContain('purely graphic');
     }
   });

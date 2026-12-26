@@ -48,7 +48,7 @@ export const builtInPresets: Record<string, Preset> = {
   'paper-theatre': {
     description: 'Theatrical paper-cut illustration with a visual metaphor. Choose the subject with --extra.',
     prompt: [
-      'Create a conceptual 2D theatrical illustration with the graphic clarity of a screen print and the tactile grain of cut paper.',
+      'Create a conceptual 2D theatrical illustration with the crisp silhouettes of cut paper and smooth, even matte colors.',
       'Build the composition around one visual metaphor drawn from the subject. Show exactly how a familiar shape, shadow or gesture transforms into another meaningful silhouette. Let this transformation occupy more space than the figures.',
       'Keep any figures delicately illustrated with natural proportions, expressive poses, simplified folds and soft modelling. Flatten the surrounding world into bold, sharply cut shapes and broad matte planes.',
       'Use exaggerated perspective, asymmetric scale and generous negative space. Compose light as a graphic shape. Limit the palette to a few deep tones, pale highlights and one luminous accent.',

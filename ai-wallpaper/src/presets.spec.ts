@@ -20,7 +20,7 @@ describe('Wallpaper prompt and preset behavior', () => {
       expect(preset.prompt).toContain('girl');
       expect(preset.prompt).toContain('full-body');
     }
-    expect(Object.keys(builtInPresets)).toHaveLength(10);
+    expect(Object.keys(builtInPresets)).toHaveLength(11);
   });
 
   test('--extra adds directions without replacing the preset', () => {
